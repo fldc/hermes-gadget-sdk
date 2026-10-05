@@ -512,7 +512,11 @@ extern "C" void app_main(void) {
 #endif
   // GPIO45/46 belong to VDD_IO_5 on the P4; acquire LDO4 before creating I2C0.
   i2c_master_bus_handle_t i2c_bus = io_rail_ready ? hgp::i2c::bus(board.i2c) : nullptr;
-  const bool peripherals_ready = io_rail_ready && (!board.cores3 || g_cores3.begin(i2c_bus)) &&
+  // The watch needs its display and touch rails before either driver starts.
+  const bool display_power = !board.axp_display_supply ||
+      (board.axp2101 && g_power.begin(i2c_bus) && g_power.enable_display_supplies());
+  if (!display_power) ESP_LOGE(TAG, "display/touch power supplies unavailable");
+  const bool peripherals_ready = io_rail_ready && display_power && (!board.cores3 || g_cores3.begin(i2c_bus)) &&
       (!board.sticks3 || g_sticks3.begin(i2c_bus)) &&
       (!board.stopwatch || g_stopwatch.begin(i2c_bus)) &&
       (!board.expander_reset.mask || hgp::tca9554_reset(i2c_bus, board.expander_reset)) &&
@@ -554,7 +558,7 @@ extern "C" void app_main(void) {
     hal.camera = hgp::camera_hal();
   }
 #endif
-  if (board.axp2101 && g_power.begin(i2c_bus)) {
+  if (board.axp2101 && (board.axp_display_supply ? display_power : g_power.begin(i2c_bus))) {
     hal.power = &g_power;
     if (board.axp_power_key) g_power.use_power_key();
     g_power.use_curves(board.battery_curve, board.battery_charge_curve);

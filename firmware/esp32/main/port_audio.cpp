@@ -60,6 +60,7 @@ bool I2sMic::begin(const I2sMicConfig& cfg) {
                      .invert_flags = {.clk_inv = false}},
     };
     if (i2s_channel_init_pdm_rx_mode(rx_, &pdm_cfg) != ESP_OK) return false;
+    pdm_gain_ = cfg.pdm_gain;
     pdm_ = true;
   } else {
     // 24-bit samples in a 32-bit slot. INMP441 uses the left slot.
@@ -76,8 +77,13 @@ bool I2sMic::begin(const I2sMicConfig& cfg) {
 bool I2sMic::start(uint32_t sample_rate) {
   if (!rx_) return false;
   if (sample_rate != rate_) {
-    i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
-    if (i2s_channel_reconfig_std_clock(rx_, &clk) != ESP_OK) return false;
+    if (pdm_) {
+      i2s_pdm_rx_clk_config_t clk = I2S_PDM_RX_CLK_DEFAULT_CONFIG(sample_rate);
+      if (i2s_channel_reconfig_pdm_rx_clock(rx_, &clk) != ESP_OK) return false;
+    } else {
+      i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
+      if (i2s_channel_reconfig_std_clock(rx_, &clk) != ESP_OK) return false;
+    }
     rate_ = sample_rate;
   }
   if (i2s_channel_enable(rx_) != ESP_OK) return false;
@@ -102,13 +108,12 @@ void I2sMic::task(void* arg) {
     size_t got = 0;
     if (self->pdm_) {
       // PDM decimation yields 16-bit samples straight out of the driver.
-      // The onboard MEMS runs quiet: ~x4 digital gain puts speech in a
-      // comfortable range for the server-side VAD/STT.
-      i2s_channel_read(self->rx_, pcm, sizeof(pcm), &got, pdMS_TO_TICKS(100));
+      // Quiet MEMS microphones use 4x digital gain. The watch uses unity gain.
+      i2s_channel_read(self->rx_, pcm, sizeof(pcm), &got, 100);
       if (got == 0) continue;
       size_t n = got / sizeof(int16_t);
       for (size_t i = 0; i < n; ++i) {
-        pcm[i] = static_cast<int16_t>(std::max<int32_t>(-32768, std::min<int32_t>(32767, pcm[i] * 4)));
+        pcm[i] = static_cast<int16_t>(std::max<int32_t>(-32768, std::min<int32_t>(32767, pcm[i] * self->pdm_gain_)));
       }
       if (self->capturing_) events::post(EventType::Mic, pcm, n * sizeof(int16_t));
       continue;
@@ -116,7 +121,7 @@ void I2sMic::task(void* arg) {
     int32_t raw[kMicChunk];
     // A read that spans DMA buffers can return ESP_ERR_TIMEOUT with part of the data in `got`
     // (seen on ESP-IDF 6.0.1): keep what arrived instead of dropping the whole read.
-    i2s_channel_read(self->rx_, raw, sizeof(raw), &got, pdMS_TO_TICKS(100));
+    i2s_channel_read(self->rx_, raw, sizeof(raw), &got, 100);
     if (got == 0) continue;
     size_t n = got / sizeof(int32_t);
     for (size_t i = 0; i < n; ++i) {
@@ -132,7 +137,7 @@ void I2sMic::task(void* arg) {
 // Speaker
 
 bool I2sSpeaker::begin(const I2sSpeakerConfig& cfg) {
-  i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+  i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(cfg.port == 0 ? I2S_NUM_0 : I2S_NUM_1, I2S_ROLE_MASTER);
   chan.auto_clear = true;  // silence on underrun instead of repeating the last buffer
   if (i2s_new_channel(&chan, &tx_, nullptr) != ESP_OK) return false;
   i2s_std_config_t std_cfg = std_config(rate_, I2S_DATA_BIT_WIDTH_16BIT, cfg.bclk, cfg.ws, cfg.dout, -1);
@@ -230,8 +235,29 @@ void I2sSpeaker::task(void* arg) {
     size_t n = got / sizeof(int16_t);
     int vol = self->volume_.load();
     for (size_t i = 0; i < n; ++i) chunk[i] = static_cast<int16_t>(chunk[i] * vol / 100);
-    size_t written = 0;
-    i2s_channel_write(self->tx_, chunk, n * sizeof(int16_t), &written, pdMS_TO_TICKS(200));
+    // Preserve partial writes, retry temporary stalls, and allow cancellation
+    // between calls. Bound consecutive stalls so a broken channel cannot hang.
+    const size_t total = n * sizeof(int16_t);
+    size_t offset = 0;
+    unsigned stalls = 0;
+    while (offset < total && !self->flush_.load()) {
+      size_t written = 0;
+      const esp_err_t err = i2s_channel_write(self->tx_, reinterpret_cast<uint8_t*>(chunk) + offset,
+                                             total - offset, &written, 50);
+      offset += written;
+      if (self->flush_.load()) break;
+      if (err != ESP_OK && err != ESP_ERR_TIMEOUT) {
+        ESP_LOGE(TAG, "speaker write failed (%s), abandoning %u bytes", esp_err_to_name(err),
+                 static_cast<unsigned>(total - offset));
+        break;
+      }
+      if (written) {
+        stalls = 0;
+      } else if (++stalls >= 4) {
+        ESP_LOGW(TAG, "speaker stalled, abandoning %u bytes", static_cast<unsigned>(total - offset));
+        break;
+      }
+    }
   }
 }
 

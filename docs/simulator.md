@@ -97,6 +97,7 @@ Like a board, the simulated device takes firmware updates (`hermes gadget update
 | `sim-240x135` | 240×135 | Small TFT; text drops to scale 1 |
 | `sim-480x320` | 480×320 | Larger panel |
 | `sim-240x240` | 240×240 | The 1.54" LCD board: two buttons, no scroll buttons, so long replies page by themselves |
+| `sim-twatch-s3` | 240×240 | LilyGO T-Watch-S3 with touch and audio. Swipe up from the bottom 40 pixels to open or close Settings. |
 | `sim-240x284` | 240×284 | The 1.83" Touch-LCD: hold the mouse on the screen to talk, click to answer yes, drag down to cancel. No scroll buttons |
 | `sim-240x320` | 240×320 | The 2.8" LCDWIKI ES3C28P in portrait: hold the mouse on the screen to talk, click to answer yes, drag down to cancel. No scroll buttons |
 | `sim-240x240-nospeaker` | 240×240 | No speaker, so replies stay text only |

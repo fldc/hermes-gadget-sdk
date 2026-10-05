@@ -185,6 +185,28 @@ TEST("AXP2101: audio supply enables ALDO1 at 3.3 V and preserves other rails") {
   CHECK(!power.enable_aldo1_3v3());
 }
 
+TEST("AXP2101: watch display supplies enable ALDO2 and ALDO3 without changing other rails") {
+  std::array<uint8_t, 256> regs{};
+  regs.fill(0xa1);
+  auto expected = regs;
+  expected[0x90] = 0xa7;
+  expected[0x93] = expected[0x94] = 0xbc;
+  bool failed = true;
+  hg::Axp2101 power(
+      [&](uint8_t reg, uint8_t* out, size_t n) {
+        if (failed && reg == 0x94) return false;
+        for (size_t i = 0; i < n; ++i) out[i] = regs[reg + i];
+        return true;
+      },
+      [&](uint8_t reg, uint8_t value) { regs[reg] = value; return true; });
+  const auto initial = regs;
+  CHECK(!power.enable_display_supplies());
+  CHECK(regs == initial);
+  failed = false;
+  CHECK(power.enable_display_supplies());
+  CHECK(regs == expected);
+}
+
 TEST("CoreS3: peripheral power preserves charger and external output configuration") {
   std::array<uint8_t, 256> pmic{}, io{};
   pmic.fill(0x60);

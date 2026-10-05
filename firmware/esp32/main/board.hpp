@@ -125,15 +125,16 @@ struct I2sMicConfig {
   bool enabled = false;
   int sck = -1, ws = -1, sd = -1;
   bool pdm = false;  // PDM mic: sck carries the PDM clock, sd the data; ws unused
-  // Last, so positional initializers written before it existed keep their meaning.
   // MEMS mics (INMP441, MSM261) put a 24-bit sample in one 32-bit slot.
   // L/R tied high selects the right slot. Left stays the default.
   bool right = false;
+  int pdm_gain = 4;  // Digital gain for quiet PDM microphones. Use 1 for unity.
 };
 
 struct I2sSpeakerConfig {
   bool enabled = false;
   int bclk = -1, ws = -1, dout = -1;
+  int port = 0;  // Use I2S1 when PDM capture owns I2S0.
 };
 
 // P4-only speaker controls; the pin tuple remains in I2sSpeakerConfig.
@@ -411,6 +412,7 @@ struct BoardConfig {
   ExpanderLevelConfig expander_levels;
   PowerRail power_rails[2];
   uint16_t power_rails_settle_ms = 0;  // wait after switching the rails on
+  bool axp_display_supply = false;  // ALDO2 and ALDO3 before panel and touch init.
   bool axp2101 = false;
   bool cw2017 = false;  // an I2C fuel gauge on the shared bus (the AI Passport)
   bool stc8_battery = false;  // CrowPanel P4 STC8 companion on the shared I2C0 bus

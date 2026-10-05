@@ -80,6 +80,9 @@ BOARDS = {
     # A round 480x480 touch board with no microphone or speaker (the CrowPanel 2.1): timers show, silently.
     "sim-480x480-round-nospeaker": Board("sim-480x480-round-nospeaker", 480, 480, mic=False, speaker=False,
                                          scroll_buttons=False, round=True, touch=True),
+    # A 1.54" 240x240 SPI LCD with PDM mic, speaker and touch, no scroll buttons
+    # (e.g. LilyGO T-Watch-S3).
+    "sim-twatch-s3": Board("sim-twatch-s3", 240, 240, scroll_buttons=False, touch=True),
     # A 1.9" 320x170 board with no audio hardware (e.g. LilyGO T-Display-S3).
     "sim-320x170-nospeaker": Board("sim-320x170-nospeaker", 320, 170, mic=False, speaker=False,
                                    scroll_buttons=False),

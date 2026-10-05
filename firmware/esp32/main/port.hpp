@@ -314,6 +314,7 @@ class I2sMic final : public hg::AudioIn {
   static void task(void* arg);
   i2s_chan_handle_t rx_ = nullptr;
   uint32_t rate_ = 16000;
+  int pdm_gain_ = 4;
   bool pdm_ = false;  // PDM capture yields 16-bit samples; I2S yields 32-bit
   std::atomic<bool> capturing_{false};
 };
@@ -742,6 +743,7 @@ class Cw2017Power final : public hg::Power {
 class AxpPower final : public hg::Power {
  public:
   bool begin(i2c_master_bus_handle_t bus);
+  bool enable_display_supplies() { return chip_ && chip_->enable_display_supplies(); }
   bool enable_audio_supply() { return chip_ && chip_->enable_aldo1_3v3(); }
   std::optional<hg::PowerStatus> read() override { return chip_->read(); }
   bool power_off() override { return chip_->power_off(); }

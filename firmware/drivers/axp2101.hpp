@@ -17,6 +17,7 @@ class Axp2101 final : public Power {
   Axp2101(Read read, Write write) : read_(std::move(read)), write_(std::move(write)) {}
   std::optional<PowerStatus> read() override;
   bool power_off() override;
+  bool enable_display_supplies();  // ALDO2 and ALDO3 at 3.3 V for T-Watch-S3.
   bool enable_aldo1_3v3();  // Only for boards whose audio circuit requires this rail.
   // The power key, for boards where only the PMIC sees it. Enabling changes the
   // interrupt registers only, and drops a press latched before it.
