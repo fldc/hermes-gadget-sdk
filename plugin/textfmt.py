@@ -38,6 +38,20 @@ _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$", re
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _BLANKS = re.compile(r"\n{3,}")
 _SPACES = re.compile(r"[ \t]{2,}")
+_STRIKE = re.compile(r"~~(.+?)~~", re.DOTALL)
+_APPROX = re.compile(r"(?<![\w/~])(?:~+|≈)\s*(?=[+-]?\d)")
+_DECORATIVE_TILDE = re.compile(r"(?<![/~])~+(?![/~\d]|[A-Za-z0-9_.-]+/)")
+
+
+def normalize_tildes(text: str, approximation_word: str = "about") -> str:
+    """Drop ornamental/Markdown tildes; keep numeric approximation meaningful.
+
+    Preserve home-directory paths such as ~/src and ~user/src. Normalize before
+    Hermes's TTS cleaner, which otherwise expands even ornamental '~' to 'about'.
+    """
+    text = _STRIKE.sub(r"\1", text or "")
+    text = _APPROX.sub(lambda _: approximation_word + " ", text)
+    return _DECORATIVE_TILDE.sub("", text)
 
 
 def strip_markdown(text: str) -> str:
@@ -217,8 +231,8 @@ def line(text: str, charset: str = "ascii", cols: int | None = None) -> str:
     return text[:_cut(text, cols)] if isinstance(cols, int) and cols > 4 else text
 
 
-def for_device(text: str, charset: str = "ascii") -> str:
-    text = strip_markdown(text or "")
+def for_device(text: str, charset: str = "ascii", *, approximation_word: str = "about") -> str:
+    text = strip_markdown(normalize_tildes(text, approximation_word))
     if charset == "cjk":
         text = fold_cjk(text)
     elif charset == "latin1-cyrillic":

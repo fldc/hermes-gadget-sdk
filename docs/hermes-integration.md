@@ -255,6 +255,13 @@ Limits:
 - **Firmware that does not mark.** A device without `caps.interpret` sends nothing marked, so for it only the gateway's own record of the mode keeps a message from the agent.
 - **54 languages.** `interpret.LANGUAGES` lists the codes the mode accepts; your STT, model and TTS must each support the pair.
 
+Decorative tilde characters and Markdown strikethrough markers are removed from
+gadget replies. Numeric approximations such as `~5` are expanded for the screen
+and auto-TTS. Set `platforms.gadget.extra.approximation_word: cirka` for Swedish
+(the default is `about`). This keeps a decorative `Hej~!` from being spoken as
+"Hej about!", while preserving the meaning of approximate numbers. Home-directory
+paths such as `~/src` are preserved by this cleanup.
+
 ### Pairing
 
 The SDK reuses Hermes's DM pairing instead of inventing its own:

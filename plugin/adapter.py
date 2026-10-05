@@ -273,6 +273,7 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
         # Speaker audio as Opus at this bitrate for devices that decode it; 0 keeps PCM16.
         opus_bitrate = extra.get("opus_bitrate")
         self._opus_bitrate = 24000 if opus_bitrate in (None, "") else int(opus_bitrate)
+        self._approximation_word = str(extra.get("approximation_word") or "about").strip() or "about"
         self._speak_replies = _flag(extra.get("speak_replies"), True)
         self._speech_queue_wait = extra.get("speech_queue_wait_s")  # None: SPEECH_QUEUE_WAIT_S
         self._speech_overflow_target = str(extra.get("speech_overflow_target") or "").strip() or None
@@ -1718,6 +1719,9 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
 
     # -- outbound text ----------------------------------------------------------------
 
+    def prepare_tts_text(self, text: str) -> str:
+        return super().prepare_tts_text(textfmt.normalize_tildes(text, self._approximation_word))
+
     async def send(self, chat_id: str, content: str, reply_to: Optional[str] = None,
                    metadata: Optional[Dict[str, Any]] = None) -> SendResult:
         session = self._session(chat_id)
@@ -1744,7 +1748,7 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
             # Show what speech-to-text heard as the user's line, not as a reply.
             await session.send_transcript(textfmt.for_device(heard, session.charset))
             return SendResult(success=True, message_id=uuid.uuid4().hex[:12])
-        text = textfmt.for_device(content, session.charset)
+        text = textfmt.for_device(content, session.charset, approximation_word=self._approximation_word)
         if text:
             interim = bool((metadata or {}).get("_interim_send"))
             await session.send_reply(text, turn=self._turns.get(session.device_id), interim=interim)
@@ -1851,14 +1855,15 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
             return SendResult(success=False, error="gadget not connected")
         if self._owner_output_held(session.device_id):
             return SendResult(success=False, error="the gadget is in interpreter mode")
-        await session.send_delta(textfmt.for_device(content, session.charset), turn=self._turns.get(session.device_id))
+        text = textfmt.for_device(content, session.charset, approximation_word=self._approximation_word)
+        await session.send_delta(text, turn=self._turns.get(session.device_id))
         return SendResult(success=True)
 
     async def edit_message(self, chat_id: str, message_id: str, content: str, *, finalize: bool = False) -> SendResult:
         session = self._session(chat_id)
         if session is None or not session.paired:
             return SendResult(success=False, error="gadget not connected")
-        text = textfmt.for_device(content, session.charset)
+        text = textfmt.for_device(content, session.charset, approximation_word=self._approximation_word)
         if str(message_id).startswith(PROMPT_PREFIX):
             # Hermes edits a question card when it times out: withdraw it and say why.
             await self._withdraw_prompt(session, str(message_id)[len(PROMPT_PREFIX):])
