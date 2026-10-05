@@ -223,6 +223,21 @@ On ESP32 boards, `set timezone` chooses the clock's timezone as a POSIX TZ strin
 
 ## Device settings and hardware checks
 
+On the LilyGO T-Watch-S3, press and release the crown to start recording.
+Press it again to send, or swipe down to discard. You can pause while speaking.
+The usual 60-second recording limit still applies. The crown works independently
+of Talk mode. Holding it down for about six seconds powers off the watch.
+
+On the LilyGO T-Watch-S3, swipe upward from the bottom edge to open or close
+Settings. Start within the bottom 40 pixels and move upward at least 48 pixels
+(about one fifth of the screen). That edge is reserved for this gesture: a short
+drag or a hold there does not record speech or change a menu item. Hold elsewhere
+to talk. If the screen is dark, first touch to wake it, then swipe. Pairing
+confirmation prompts, Wi-Fi setup and firmware updates retain their own controls.
+The shortcut only works while idle or already in Settings. Recording, waiting
+for Hermes and playback keep their conversation controls; swiping down still
+cancels and never opens Settings.
+
 Hold TALK and CANCEL together for one second to open or close device settings. On a touchscreen, hold the title bar for one second. Round displays have no title bar; they show a **SETTINGS** target beneath the status dot instead. Hold it for one second. Touches in the target do not start recording. The target is hidden while a question, update or Wi-Fi setup is on screen, because holding it does nothing then. While settings is open, its label reads **BACK TO HERMES**; hold it again for one second to return. Settings also work while the device is offline. Opening settings stops the current recording or reply.
 
 Settings is one list. Each row shows a small icon, the item's name, and its state at the right: a value, an on/off switch, a percentage, or `>` for an action. The selected row is highlighted and shows its description underneath; volume and brightness also show a slider there.

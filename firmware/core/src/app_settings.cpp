@@ -49,6 +49,14 @@ bool App::menu_offered(Menu item) const {
   }
 }
 
+bool App::settings_swipe_start_hit(int x, int y, int edge_height) const {
+  // During a conversation, cancellation/barge-in takes priority over opening
+  // Settings. The edge shortcut is only for idle screens and the menu itself.
+  if (!settings_open() && (mode_ != Mode::Idle || speaking())) return false;
+  return ui_ && settings_hold_live() && !camera_open_ &&
+         ui_->bottom_edge_hit(x, y, edge_height);
+}
+
 bool App::open_settings() {
   // The alarm too: a hold that began just before it rang must not cover it and silence it.
   if (face_down_ || prompt_showing() || ota_busy() || ota_ == Ota::Restarting || !wifi_setup_text_.empty() ||

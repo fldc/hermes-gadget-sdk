@@ -1988,7 +1988,7 @@ void App::on_button(Button button, bool pressed, bool touch) {
         }
         if (grid_keys_live()) break;  // TALK picks a cell on release, as in the menu, and never records here
         start_listening(talk_mode_ == TalkMode::Tap);
-      } else if (mode_ == Mode::Listening && !hands_free_) {
+      } else if (mode_ == Mode::Listening && !hands_free_ && !key_recording_) {
         if (now() - mode_since_ < kMinUtteranceMs) {
           cancel_listening("too short");
           set_hint_flash(profile_.touch_screen && touch_talk_ ? std::string(tr(i18n::Msg::HoldScreenWhileSpeaking))
@@ -2079,6 +2079,7 @@ void App::start_listening(bool hands_free) {
   if (rec_on_) cancel_upload("replaced");
   end_expression();
   hands_free_ = hands_free;
+  key_recording_ = false;
   mic_stream_ = static_cast<uint8_t>(mic_stream_ % 250 + 1);
   mic_seq_ = 0;
   mic_unsent_ = 0;
@@ -3119,7 +3120,8 @@ void App::update_model() {
     m.screen = Screen::Listening;
     m.hero = true;
     m.headline = tr(Msg::Listening);
-    m.detail = hands_free_              ? std::string(tr(Msg::SpeakNowPause))
+    m.detail = key_recording_ ? tr(Msg::ButtonToStop, {profile_.record_key})
+               : hands_free_              ? std::string(tr(Msg::SpeakNowPause))
                : profile_.touch_screen && touch_talk_ ? std::string(tr(Msg::LiftFingerToSend))
                                        : tr(Msg::ReleaseToSend, {talk});
     // The connection was lost: recording goes on, and all of it is sent once it is back.

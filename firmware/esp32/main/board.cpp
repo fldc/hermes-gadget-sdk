@@ -1209,6 +1209,7 @@ BoardConfig make() {
   BoardConfig b{};
   b.name = kBoardName;
   b.axp2101 = true;
+  b.axp_power_key = true;  // Crown short presses toggle recording.
   b.axp_display_supply = true;
   b.i2c = {10, 11, 400000};
   b.touch.bus = {39, 40, 400000};

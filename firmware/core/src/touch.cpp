@@ -78,6 +78,7 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
     state_ = app_.profile_picker_open() ? State::Picker
               : app_.choice_touch_live() ? State::Choice
               : !from_clock_ && app_.settings_title_hit(x, y) ? State::Settings
+              : cfg_.settings_edge_px && app_.settings_swipe_start_hit(x, y, cfg_.settings_edge_px) ? State::SettingsSwipe
               : app_.settings_list_live() ? State::List
               : app_.camera_tap_live() ? State::Camera
               : State::Pending;
@@ -151,6 +152,17 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
       break;
     case State::Side:
       dx_ = dx, dy_ = dy;
+      break;
+    case State::SettingsSwipe:
+      if (swiped_down) {
+        state_ = State::Swipe;
+        press(Button::Cancel);
+      } else if (dy <= -cfg_.settings_swipe_px && std::abs(dx) < -dy) {
+        state_ = State::Ignored;  // one toggle per swipe, no TALK on release
+        if (app_.settings_swipe_start_hit(x0_, y0_, cfg_.settings_edge_px)) app_.open_settings();
+      } else if (std::abs(dx) > cfg_.slop_px) {
+        state_ = State::Ignored;
+      }
       break;
     case State::Settings:
       if (swiped_down) {

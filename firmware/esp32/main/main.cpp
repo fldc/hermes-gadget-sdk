@@ -683,6 +683,9 @@ extern "C" void app_main(void) {
   profile.wake_key = board.buttons.talk >= 0 || board.axp_power_key || board.pwr_key.enabled ||
                      (ladder.enabled && ladder.has_role(hgp::ButtonRole::Talk));
   profile.talk_key = board.buttons.talk >= 0 || (ladder.enabled && ladder.has_role(hgp::ButtonRole::Talk));
+#if CONFIG_HG_BOARD_TWATCH_S3
+  profile.record_key = "Crown";
+#endif
   profile.talk_label = board.talk_label;
   profile.cancel_label = board.cancel_label;
   profile.default_talk_mode = board.talk_mode_default;
@@ -715,7 +718,13 @@ extern "C" void app_main(void) {
 #else
   static hg::App app(hal, profile);
 #endif
-  static hg::TouchGestures gestures(app);
+  hg::TouchGestures::Config gesture_config;
+#if CONFIG_HG_BOARD_TWATCH_S3
+  // Reserve the bottom 40 pixels for an upward Settings swipe. Waiting for
+  // this gesture must not start a voice recording or select a menu item.
+  gesture_config.settings_edge_px = 40;
+#endif
+  static hg::TouchGestures gestures(app, gesture_config);
   if (profile.touch_screen) g_gestures = &gestures;
   apply_touch_cancel();
   add_status_led(app, board.status_led);

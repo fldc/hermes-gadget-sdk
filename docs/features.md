@@ -158,6 +158,7 @@ The table shows what each board profile drives. In the battery column, "Voltage"
 | M5Stack CoreS3 | Yes | Yes | Yes | Gauge | | No report yet |
 | M5Stack StickS3 | No | Yes | Yes | Voltage | Face-down sleep | Smoke test |
 | M5Stack StopWatch | Yes | Yes | Yes | Voltage (measured curves) | Face-down sleep, clock chip | Partial report |
+| LilyGO T-Watch-S3 | Yes | Yes | Yes | Gauge | Swipe up from the bottom edge for Settings | Smoke test |
 | LilyGO T-Display-S3 | No | No | No | Voltage | Text through the USB console | Smoke test |
 | Elecrow CrowPanel 2.1-inch HMI | Yes | No | No | No | Knob; text through the USB console | Smoke test |
 | Elecrow CrowPanel 5.0-inch HMI | Yes | No | No | No | Text through the USB console | Boot check |

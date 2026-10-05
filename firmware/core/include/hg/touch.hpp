@@ -39,6 +39,8 @@ class TouchGestures {
     int slop_px = 18;        // movement allowed before a touch stops being a hold or tap
     int swipe_px = 60;       // travel that makes a swipe, down or sideways
     bool swipe_cancel = true;
+    int settings_edge_px = 0;  // Opt in to a reserved bottom edge for Settings.
+    int settings_swipe_px = 48;
   };
 
   explicit TouchGestures(App& app) : app_(app) {}
@@ -54,7 +56,7 @@ class TouchGestures {
   void tick(uint32_t now_ms);
 
  private:
-  enum class State : uint8_t { Idle, Pending, Settings, Picker, PickerDrag, Side, List, ListDrag, Camera, Choice, ChoiceDrag, ChoiceScroll, Talk, Swipe, Ignored };
+  enum class State : uint8_t { Idle, Pending, Settings, SettingsSwipe, Picker, PickerDrag, Side, List, ListDrag, Camera, Choice, ChoiceDrag, ChoiceScroll, Talk, Swipe, Ignored };
   void press(Button b);
   void release(Button b);
 

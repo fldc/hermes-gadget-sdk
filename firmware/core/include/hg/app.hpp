@@ -79,6 +79,8 @@ struct DeviceProfile {
   // the touchscreen be left out of talking (`touch_talk`); it can double-press home (`double_home`)
   // and talk from a dark screen (`wake_talk`). Boards without one hide all three.
   bool talk_key = true;
+  // When set, short PMIC key presses start and send a recording independently of talk_mode.
+  std::string record_key;
   // Board-specific settings the console accepts besides the core ones. Changes
   // reach the port through App::on_setting_changed.
   std::vector<std::string> extra_settings;
@@ -182,6 +184,7 @@ class App {
   i18n::Lang language() const { return lang_; }
   void close_settings();
   bool settings_open() const { return menu_ != Menu::Closed; }
+  bool settings_swipe_start_hit(int x, int y, int edge_height) const;
   bool settings_title_hit(int x, int y) const;
   // Touch on the settings list (TouchGestures), in panel coordinates. While it is
   // live (open, no hardware check running), a press starts a touch; a drag scrolls
@@ -865,6 +868,7 @@ class App {
   Mode mode_ = Mode::Idle;
   uint32_t mode_since_ = 0;
   bool hands_free_ = false;
+  bool key_recording_ = false;  // ends on the next PMIC press, even across a pause
   // The port holds TALK down with a press still undecided: the VAD skips its input,
   // so a pause neither ends nor abandons the utterance until the port decides.
   bool vad_held_ = false;

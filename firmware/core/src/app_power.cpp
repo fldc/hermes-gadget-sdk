@@ -97,6 +97,23 @@ void App::set_dozing(bool dozing) {
 }
 
 void App::on_power_key() {
+  if (!profile_.record_key.empty()) {
+    // A second press can finish a buffered recording even if Wi-Fi went away.
+    if (mode_ == Mode::Listening) {
+      if (key_recording_) end_held_recording();
+    } else {
+      if (face_down_ || settings_open() || profile_picker_open() || camera_open_ ||
+          !settings_hold_live() || cancel_held_ || !can_talk()) return;
+      wake_display();
+      mark_reply_read();
+      close_notices_for_input();
+      talk_key_armed_ = false;
+      start_listening(false);  // manual stop, no end-of-speech timeout
+      key_recording_ = mode_ == Mode::Listening;
+    }
+    update_model();
+    return;
+  }
   if (!hal_.display || !hal_.display->info().has_backlight) return;
   // Turning the screen off is an answer to what was on it, before anything closes: a reply
   // under a notice or a card the press closes stays unread. A press that only wakes reads nothing.

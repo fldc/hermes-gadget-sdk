@@ -522,6 +522,19 @@ def test_round_touch_board_talks_with_the_screen(devserver, make_sim, board, cen
     assert sim.console("set touch_cancel pwr") == "@ok touch_cancel"
 
 
+def test_watch_edge_swipe_toggles_settings_without_recording(devserver, make_sim):
+    _hub, _brain, url = devserver()
+    sim = make_sim(url, board="sim-twatch-s3")
+    assert sim.wait_screen("ready", timeout=10)
+    for screen in ("settings", "ready"):
+        sim.touch(True, 120, 225)
+        sim.run_for(0.25)
+        sim.touch(True, 120, 170)
+        sim.touch(False)
+        assert sim.wait_screen(screen, timeout=2)
+    assert not any(m["type"] == "audio.start" for m in sim.sent)
+
+
 def _update(loop_thread, sim, coro_fn):
     """Run a firmware update on the hub's loop while the simulated device keeps stepping."""
     import asyncio

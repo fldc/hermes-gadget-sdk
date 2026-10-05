@@ -303,6 +303,10 @@ class Ui {
     const int left = ox_ + (info_.width - layout_.title_w) / 2;
     return x >= left && x < left + layout_.title_w && y >= oy_ && y < oy_ + layout_.top_h;
   }
+  bool bottom_edge_hit(int x, int y, int edge_height) const {
+    return edge_height > 0 && x >= ox_ && x < ox_ + info_.width &&
+           y >= oy_ && y < oy_ + info_.height && y >= oy_ + info_.height - edge_height;
+  }
 
  private:
   void draw_frame(const UiModel& m);

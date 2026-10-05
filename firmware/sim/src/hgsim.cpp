@@ -254,7 +254,9 @@ hgsim* hgsim_create(const hgsim_config* cfg, const hgsim_host* host) {
   profile.recording_alloc = std::malloc;  // like a board with PSRAM: a lost connection keeps the recording
   sim->app = std::make_unique<hg::App>(sim->hal, profile);
   if (cfg->touch) {
-    sim->touch = std::make_unique<hg::TouchGestures>(*sim->app);
+    hg::TouchGestures::Config gestures;
+    if (profile.board == "sim-twatch-s3") gestures.settings_edge_px = 40;
+    sim->touch = std::make_unique<hg::TouchGestures>(*sim->app, gestures);
     sim->app->on_setting_changed = [sim](std::string_view key) {
       if (key == "touch_cancel") sim->apply_touch_setting();
     };

@@ -766,7 +766,7 @@ Pins and the panel setup follow LilyGO's [T-Display-S3 examples](https://github.
 
 ## LilyGO T-Watch-S3
 
-Board option `twatch-s3`, for LilyGO's smartwatch: an ESP32-S3R8 (8 MB octal PSRAM) with 16 MB flash, a 1.54" 240×240 ST7789V3 panel, an FT6336U capacitive touchscreen, a MAX98357A I2S amplifier, an SPM1423 PDM microphone and an AXP2101 PMIC. Hold the screen to talk, swipe down to cancel; BOOT also works as TALK. An AXP2101 supplies the backlight (ALDO2) and the display and touch controller (ALDO3), which the port enables before those peripherals start. This is an experimental port.
+Board option `twatch-s3`, for LilyGO's smartwatch: an ESP32-S3R8 (8 MB octal PSRAM) with 16 MB flash, a 1.54" 240×240 ST7789V3 panel, an FT6336U capacitive touchscreen, a MAX98357A I2S amplifier, an SPM1423 PDM microphone and an AXP2101 PMIC. Press the side button (crown) once to start recording and again to send. Pauses do not stop a crown recording. Swipe down to discard it. Hold the screen or BOOT to talk as usual. A long hold of the crown still powers off the watch. An AXP2101 supplies the backlight (ALDO2) and the display and touch controller (ALDO3), which the port enables before those peripherals start. This is an experimental port.
 
 | Part | Chip | Connection |
 |---|---|---|
@@ -775,7 +775,7 @@ Board option `twatch-s3`, for LilyGO's smartwatch: an ESP32-S3R8 (8 MB octal PSR
 | Microphone | SPM1423, PDM | CLK 44, DIN 47 |
 | Speaker | MAX98357A, I2S | BCLK 48, WS 15, DIN 46 |
 | PMIC | AXP2101, I2C | SDA 10, SCL 11; ALDO2 backlight, ALDO3 display and touch, both 3.3 V |
-| Buttons (to GND) | | TALK = touch or BOOT (0) |
+| Buttons (to GND) | | Crown = AXP2101 PWRON (press to start or send), TALK = touch or BOOT (0) |
 
 **Build and flash** it with PlatformIO:
 
