@@ -215,6 +215,15 @@ Any board with a display can show a large clock when there is nothing else on th
 
 The face shows the time and the date, with the mascot (or the profile's own face, where Hermes sends one) above them, at 70 percent of the brightness setting, and shifts by a few pixels each minute to spare the panel. On a round screen, the ring shows the 60 marks and a dot for the seconds; each minute the marks and the dot turn with the face's shift, to as much as 2 degrees either side of their place, so the marks do not stay lit on the same pixels. Anything on screen keeps it away: speech or a reply from Hermes, a card or a picture shown until dismissed, a question, a notice, a running timer, the alarm, the low-battery warning, or the settings menu. When the last of them is gone, the rest starts again.
 
+On the **LilyGO T-Watch-S3**, enable both Clock and Screen timeout for wrist wake.
+Once the screen is dark, turn it from facing away or sideways to facing up
+toward you and hold it steady for a moment. The clock lights for four seconds
+at up to 35% brightness. It needs a new turn and at least 15 seconds between
+starts. It also works away from Wi-Fi once the time has synced. A flat watch
+stays dark, and a battery at 10% or less suppresses the gesture when unplugged.
+Use `set wrist_wake off` in the USB console to disable the gesture without
+changing the resting clock, or `set wrist_wake on` to restore it.
+
 A quick tap brings Ready back and does nothing else. A hold still talks, a swipe down still cancels, and the buttons work as on Ready; the PWR key turns a lit clock's screen off. The screen timeout still applies on top: the clock first dims, then goes dark, and the next input wakes to Ready.
 
 The time comes from the network (`pool.ntp.org`, over SNTP) only while the clock is on; a device that never turns it on sends no time traffic. Boards with a clock chip (the AMOLED-1.75, 2.06 and 2.16; a PCF85063) keep the time in UTC across resets and are set from each network sync. The others wait for network time, and the settings item says so until it arrives.

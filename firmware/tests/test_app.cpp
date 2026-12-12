@@ -7440,6 +7440,95 @@ TEST("colour frames: the device blinks a colour face that has a blink band, and 
   CHECK_EQ(count_px(r.fake.fb, kAmber), size_t(0));  // not speaking: the mouth stays shut
 }
 
+namespace {
+struct WristRig : Rig {
+  static hg::DeviceProfile watch() {
+    auto p = motion_profile();
+    p.wrist_clock = true;
+    p.extra_settings.push_back("wrist_wake");
+    return p;
+  }
+  WristRig() : Rig(watch()) {
+    fake.wall = kWallSaturday;
+    fake.wall_ok = fake.backlight = true;
+    fake.kv["clock"] = "30";
+    fake.kv["screen_timeout"] = "10";
+    bring_online(true);
+    advance(10100);
+  }
+  void sample(int16_t x, int16_t z) {
+    advance(200);
+    app.on_motion(x, 0, z);
+  }
+  void rotate() {
+    sample(1000, 0);
+    sample(1000, 0);
+    sample(600, 800);
+    sample(600, 800);
+  }
+};
+}  // namespace
+
+TEST("wrist: a steady turn briefly lights the clock, then stays dark until rearmed") {
+  WristRig r;
+  CHECK_EQ(r.fake.brightness, 0);
+  r.sample(0, 1000);
+  r.sample(0, 1000);
+  CHECK_EQ(r.fake.brightness, 0);
+  r.rotate();
+  CHECK_EQ(r.app.model().clock_time, std::string("09:41"));
+  CHECK_EQ(r.fake.brightness, 35);
+  CHECK(!r.fake.mic_on);
+  r.advance(3990);
+  CHECK(r.app.clock_showing());
+  r.advance(10);
+  CHECK_EQ(r.fake.brightness, 0);
+  r.rotate();
+  CHECK_EQ(r.fake.brightness, 0);
+  r.advance(11000);
+  r.sample(0, 1000);
+  CHECK_EQ(r.fake.brightness, 0);
+  r.rotate();
+  CHECK(r.app.clock_showing());
+  r.app.on_button(hg::Button::Talk, true);
+  CHECK(r.fake.mic_on);
+  r.advance(4100);
+  CHECK_EQ(r.fake.brightness, 100);
+}
+
+TEST("wrist: stale readings, a jolt and a disabled shortcut leave the screen off") {
+  WristRig r;
+  r.sample(1000, 0);
+  r.sample(1000, 0);
+  r.advance(2000);
+  r.sample(0, 1000);
+  r.sample(0, 1000);
+  CHECK_EQ(r.fake.brightness, 0);
+  r.sample(1000, 0);
+  r.sample(1000, 0);
+  r.sample(0, 1700);
+  r.sample(0, 1000);
+  CHECK_EQ(r.fake.brightness, 0);
+  CHECK_EQ(r.app.console("set wrist_wake off"), std::string("@ok wrist_wake"));
+  r.advance(10100);
+  r.rotate();
+  CHECK_EQ(r.fake.brightness, 0);
+}
+
+TEST("wrist: the clock needs valid time but works without Wi-Fi") {
+  WristRig r;
+  r.fake.wall_ok = false;
+  r.rotate();
+  CHECK_EQ(r.fake.brightness, 0);
+  r.fake.wall_ok = true;
+  r.app.on_network(false);
+  r.advance(11000);
+  r.rotate();
+  CHECK(r.app.screen() == hg::Screen::Clock);
+  r.advance(4000);
+  CHECK_EQ(r.fake.brightness, 0);
+}
+
 TEST("clock: off by default, a long rest keeps the Ready screen") {
   Rig r;
   r.fake.backlight = true;

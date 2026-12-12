@@ -699,6 +699,10 @@ extern "C" void app_main(void) {
     profile.extra_settings = {"touch_cancel"};
   }
   profile.extra_settings.push_back("timezone");  // the port keeps its own time
+#if CONFIG_HG_BOARD_TWATCH_S3
+  profile.wrist_clock = imu;
+  if (imu) profile.extra_settings.push_back("wrist_wake");
+#endif
   profile.motion_sensor = imu;
 #if !CONFIG_HG_BOARD_ESP32_CYD
   if (hal.mic == &g_codec_mic) {

@@ -642,25 +642,29 @@ class TouchInput {
   std::atomic<int64_t> last_read_us_{0}, last_loop_us_{0};
 };
 
-// Reads the QMI8658 at 10 Hz from its own task, on its own device handle on
+// Reads the accelerometer at 5 or 10 Hz from its own task, on its own device handle on
 // the shared bus (ESP-IDF's i2c_master serialises the transactions), maps the
-// axes into the device frame and keeps EMA-smoothed milli-g in atomics. The
+// axes into the device frame and keeps milli-g in atomics. The
 // task never touches hg::App; the app task polls samples() and calls
 // App::on_motion directly.
 class MotionInput {
  public:
   bool begin(const ImuConfig& cfg, i2c_master_bus_handle_t bus);
-  // Latest smoothed sample for `diag` (0, 0, 0 before the first good read).
+  // Latest sample for `diag` (0, 0, 0 before the first good read).
   void latest(int16_t& x, int16_t& y, int16_t& z) const;
   // Counts good reads: the app task forwards a sample only when this moved, so a
   // sensor that stops answering goes stale in App::motion_tick instead of repeating.
   uint32_t samples() const { return samples_.load(std::memory_order_acquire); }
-  const char* chip_name() const { return cfg_.chip == ImuChip::Bmi270 ? "bmi270" : "qmi8658"; }
+  const char* chip_name() const {
+    if (cfg_.chip == ImuChip::Bma4) return bma_id_ == 0x13 ? "bma423" : "bma456";
+    return cfg_.chip == ImuChip::Bmi270 ? "bmi270" : "qmi8658";
+  }
 
  private:
   static void task(void* arg);
   bool start_chip();
   bool read_chip(int16_t mg[3]);
+  uint8_t bma_id_ = 0;
   ImuConfig cfg_{};
   i2c_master_dev_handle_t dev_ = nullptr;
   std::unique_ptr<hg::Qmi8658> chip_;

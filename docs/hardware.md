@@ -772,6 +772,7 @@ Board option `twatch-s3`, for LilyGO's smartwatch: an ESP32-S3R8 (8 MB octal PSR
 |---|---|---|
 | Display | ST7789V3, SPI | MOSI 13, SCLK 18, CS 12, DC 38, RST —(tied), BL 45; 240×240 |
 | Touch | FT6336U, I2C (Wire1) | SDA 39, SCL 40, INT 16, addr 0x38; shares the display's ALDO3 rail |
+| Accelerometer | BMA423 or BMA456 | SDA 10, SCL 11, address 0x19. The display faces up at positive Z. |
 | Microphone | SPM1423, PDM | CLK 44, DIN 47 |
 | Speaker | MAX98357A, I2S | BCLK 48, WS 15, DIN 46 |
 | PMIC | AXP2101, I2C | SDA 10, SCL 11; ALDO2 backlight, ALDO3 display and touch, both 3.3 V |
@@ -795,6 +796,7 @@ This port is written from LilyGO's published pinout and hardware reference. On t
 3. **Backlight:** ALDO2 powers the backlight circuit and GPIO 45 sets the level; check that brightness changes work and that a zero level darkens the screen.
 4. **Touch:** hold the screen and the listening waves appear; a swipe *down* cancels. A reversed axis means the touch mirroring needs flipping.
 5. **Audio:** speak after holding the screen; the PDM microphone should register. Replies play through the MAX98357A. Voice needs speech recognition and text-to-speech configured in Hermes.
+6. **Wrist wake:** With the screen up, check that `diag` shows `motion.z` near +1000 mg. Set Clock and Screen timeout, wait for time sync and a dark screen, then [turn the watch toward you](using-gadget.md#resting-clock). Check that it lights briefly and goes dark again.
 
 Pins follow LilyGO's [hardware reference](https://github.com/Xinyuan-LilyGO/LilyGoLib/blob/master/docs/hardware/lilygo-t-watch-s3.md) and Arduino variant. No physical verification report is recorded yet; see the [hardware validation table](hardware-validation.md).
 

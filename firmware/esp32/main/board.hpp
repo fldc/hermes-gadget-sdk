@@ -244,7 +244,7 @@ struct TouchConfig {
 // axes into the device frame: +x towards the right of the picture, +y towards
 // its top, +z out of the screen towards the viewer. `*_from` picks the sensor
 // axis feeding a device axis (0 = x, 1 = y, 2 = z), `*_sign` its direction.
-enum class ImuChip { Qmi8658, Bmi270 };
+enum class ImuChip { Qmi8658, Bmi270, Bma4 };
 
 struct ImuConfig {
   bool enabled = false;

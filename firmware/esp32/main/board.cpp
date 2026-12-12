@@ -1210,6 +1210,10 @@ BoardConfig make() {
   b.name = kBoardName;
   b.axp2101 = true;
   b.axp_power_key = true;  // Crown short presses toggle recording.
+  b.imu.enabled = true;
+  b.imu.addr = 0x19;
+  b.imu.z_sign = -1;  // face up reads about -1 g at the sensor
+  b.imu.chip = ImuChip::Bma4;  // BMA423 or BMA456, depending on board revision
   b.axp_display_supply = true;
   b.i2c = {10, 11, 400000};
   b.touch.bus = {39, 40, 400000};

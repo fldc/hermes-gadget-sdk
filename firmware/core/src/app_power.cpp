@@ -14,6 +14,8 @@ constexpr uint32_t kFaceDownMs = 800, kFaceUpMs = 300;
 constexpr uint32_t kMotionStaleMs = 2000;  // a silent sensor never keeps the screen dark
 // The resting clock's share of the brightness setting: AMOLED care, with a floor
 // so a very low setting keeps the face readable.
+constexpr uint32_t kGlanceMs = 4000;
+constexpr uint32_t kGlanceCooldownMs = 15000;
 constexpr int kClockPercent = 70;
 // The low battery alert stays up this long unless an input closes it first.
 constexpr uint32_t kBatteryAlertMs = 10000;
@@ -55,6 +57,7 @@ void App::apply_backlight() {
   if (!hal_.display || !hal_.display->info().has_backlight) return;
   int level = brightness_;
   if (clock_showing_) level = std::min(level, std::max(5, brightness_ * kClockPercent / 100));
+  if (wrist_showing_) level = std::min(level, 35);
   if (display_dimmed_) level = std::min(level, 10);
   if (display_sleeping_ || face_down_) level = 0;
   hal_.display->set_backlight(static_cast<uint8_t>(level));
@@ -70,6 +73,7 @@ bool App::wake_display() {
   }
   activity_at_ = now();
   const bool sleeping = display_sleeping_;
+  wrist_showing_ = false;
   const bool was_clock = clock_showing_;
   clock_showing_ = false;  // the clock ends at once, with the dim and sleep states
   if (display_dimmed_ || sleeping || was_clock) {
@@ -354,6 +358,15 @@ void App::power_tick() {
       if (external.has_value()) note_supply(external);  // a dark screen lights at once on USB
     }
   }
+  // A glance never resets the ordinary idle timer. Real input clears it
+  // through wake_display(), so its deadline cannot darken an active screen.
+  if (wrist_showing_) {
+    if (!clock_blocked(true) && now() - wrist_started_ < kGlanceMs) return;
+    wrist_showing_ = clock_showing_ = false;
+    display_sleeping_ = true;
+    apply_backlight();
+    update_model();
+  }
   bool doze = false;
   // Without a timeout, only a screen the power key turned off needs watching.
   if (hal_.display && hal_.display->info().has_backlight && (screen_timeout_ms_ || display_sleeping_)) {
@@ -402,11 +415,57 @@ bool App::can_sleep_face_down() const {
 bool App::face_down_sleep_enabled() const { return can_sleep_face_down() && face_down_sleep_; }
 
 void App::on_motion(int16_t x_mg, int16_t y_mg, int16_t z_mg) {
+  if (wrist_enabled_) wrist_sample(x_mg, y_mg, z_mg);
   motion_[0] = x_mg;
   motion_[1] = y_mg;
   motion_[2] = z_mg;
   motion_at_ = now();
   motion_seen_ = true;
+}
+
+// Count fresh readings, never repeated ticks of the same sample. At 5 Hz
+// require two away readings, then two steady face-up readings within 1.6 s.
+void App::wrist_sample(int x, int y, int z) {
+  const uint32_t t = now();
+  if (wrist_cooldown_ && t - wrist_started_ >= kGlanceCooldownMs) wrist_cooldown_ = false;
+  if (!display_sleeping_ || face_down_ || wrist_cooldown_ || !screen_timeout_ms_ ||
+      !clock_after_ms_ || !wall_valid_ || settings_open()) {
+    wrist_away_ = wrist_up_ = 0;
+    return;
+  }
+  if (t - motion_at_ > 500 || (wrist_away_ == 2 && t - wrist_armed_at_ > 1600))
+    wrist_away_ = wrist_up_ = 0;
+  const int64_t magnitude = int64_t{x} * x + int64_t{y} * y + int64_t{z} * z;
+  const bool steady = magnitude >= 800 * 800 && magnitude <= 1200 * 1200;
+  if (steady && z < 200) {
+    if (wrist_away_ < 2) ++wrist_away_;
+    wrist_armed_at_ = t;
+    wrist_up_ = 0;
+    return;
+  }
+  if (wrist_away_ < 2) {
+    wrist_away_ = 0;
+    return;
+  }
+  if (!steady || z < 600) {
+    wrist_up_ = 0;
+    return;
+  }
+  if (!wrist_up_ || std::abs(x - motion_[0]) > 200 || std::abs(y - motion_[1]) > 200 ||
+      std::abs(z - motion_[2]) > 200) {
+    wrist_up_ = 1;
+    return;
+  }
+  wrist_away_ = wrist_up_ = 0;
+  if (clock_blocked(true)) return;
+  wrist_started_ = t;
+  wrist_cooldown_ = true;
+  wrist_showing_ = clock_showing_ = true;
+  display_dimmed_ = display_sleeping_ = false;
+  set_dozing(false);
+  if (ui_) ui_->invalidate();
+  update_model();
+  apply_backlight();
 }
 
 void App::motion_tick() {
@@ -466,9 +525,12 @@ void App::leave_face_down() {
 
 // The clock rests only on an online, paired Ready screen that nothing else is
 // using: no turn, no overlay, no settings, no message waiting to be read.
-bool App::clock_blocked() const {
+bool App::clock_blocked(bool wrist) const {
   if (!clock_after_ms_ || !hal_.display || !wall_valid_) return true;
-  if (phase_ != Phase::Online || !paired_) return true;
+  if (wrist) {
+    if (face_down_ || power_notice_ != PowerNotice::None || overlay_ != Overlay::None ||
+        phase_ == Phase::Boot || (phase_ == Phase::Online && !paired_)) return true;
+  } else if (phase_ != Phase::Online || !paired_) return true;
   // Widgets left open rest too: the clock takes turns with them (update_model).
   if (screen_busy() || settings_open() || (overlay_ != Overlay::None && overlay_ != Overlay::Widgets)) return true;
   if (alarm_ || timer_active()) return true;
@@ -479,11 +541,12 @@ bool App::clock_blocked() const {
     return true;
   if (!reply_.empty() && static_cast<int32_t>(reply_until_ - now()) > 0) return true;  // the reply text lingers
   if (!hint_flash_.empty()) return true;
-  if (display_sleeping_) return true;  // face-down sleep holds this flag until the turn-over
+  if (!wrist && display_sleeping_) return true;  // face-down sleep holds this flag until the turn-over
   return false;
 }
 
 void App::clock_tick() {
+  if (wrist_showing_) return;
   if (clock_blocked()) {
     // Rest starts when the block ends, never during it.
     clock_rest_at_ = now();

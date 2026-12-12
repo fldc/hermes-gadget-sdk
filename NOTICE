@@ -295,6 +295,14 @@ License 2.0. CoreS3 audio uses esp_codec_dev's AW88298 driver.
 They are fetched at build time. Binary release packages include the installed
 component and ESP-IDF license files alongside this notice.
 
+The T-Watch-S3 raw accelerometer register addresses, power modes and sample
+formats in firmware/esp32/main/port_motion.cpp follow Bosch Sensortec's data sheets:
+BMA423 BST-BMA423-DS000-01 (v1.1, example 2 and register descriptions)
+https://watchy.sqfmi.com/assets/files/BST-BMA423-DS000-1509600-950150f51058597a6234dd3eaafbb1f0.pdf
+BMA456 BST-BMA456-DS000-09 (example 2 and register descriptions)
+https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bma456-ds000.pdf
+No Bosch driver or feature configuration blob is included for these sensors.
+
 The T-Watch-S3 board pin assignments in firmware/esp32/main/board.cpp follow
 LilyGO's hardware reference and Arduino variant, as listed in docs/hardware.md:
 https://github.com/Xinyuan-LilyGO/LilyGoLib/blob/master/docs/hardware/lilygo-t-watch-s3.md

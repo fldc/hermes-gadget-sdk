@@ -259,6 +259,9 @@ void App::load_settings() {
   const std::string language = setting("language", "en");
   lang_auto_ = language == "auto";
   lang_ = lang_auto_ ? hermes_lang_.value_or(i18n::Lang::En) : i18n::parse(language).value_or(i18n::Lang::En);
+  wrist_enabled_ = profile_.wrist_clock && setting("wrist_wake", "on") != "off";
+  wrist_showing_ = false;
+  wrist_away_ = wrist_up_ = 0;
   face_down_sleep_ = setting("face_down_sleep", "off") == "on";
   touch_wake_ = !profile_.wake_key || setting("touch_wake", "on") != "off";
   double_home_ = setting("double_home", "on") != "off";
@@ -3076,6 +3079,8 @@ void App::update_model() {
     const std::string reason = fatal_ == i18n::english(Msg::NoServerConfigured) ? tr(Msg::NoServerConfigured) : fatal_;
     m.detail = reason + "\n" + (server_url_.empty() ? std::string(tr(Msg::SerialSetServer)) : tr(Msg::ServerUrl, {server_url_}));
     m.hint = tr(Msg::SeeDocs);
+  } else if (wrist_showing_ && !screen_busy()) {
+    clock_model(m);  // the last synced time also works away from Wi-Fi
   } else if (phase_ == Phase::NoNetwork && !held) {
     m.screen = Screen::Offline;
     m.hero = true;
@@ -3534,6 +3539,8 @@ std::string App::console(std::string_view raw) {
       return "@error battery_display must be icon, percentage, both or off";
     if (key == "battery_estimate" && !value.empty() && value != "off" && value != "liion")
       return "@error battery_estimate must be off or liion";
+    if (key == "wrist_wake" && !value.empty() && value != "on" && value != "off")
+      return "@error wrist_wake must be on or off";
     if (key == "face_down_sleep" && !value.empty() && value != "on" && value != "off")
       return "@error face_down_sleep must be on or off";
     if (key == "touch_wake" && !value.empty() && value != "on" && value != "off")

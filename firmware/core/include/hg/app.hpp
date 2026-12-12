@@ -72,6 +72,7 @@ struct DeviceProfile {
   // A motion sensor feeds App::on_motion 5-25 times a second. Boards with one
   // and a backlit display can sleep while lying face down (face_down_sleep).
   bool motion_sensor = false;
+  bool wrist_clock = false;  // a turn toward the wearer can briefly light the clock
   // A key can light a dark screen (TALK, or a power key read by the port), so the
   // touchscreen may be left out of waking it (the touch_wake setting).
   bool wake_key = false;
@@ -512,7 +513,8 @@ class App {
   json::Value power_value() const;
   // The resting clock (app_power.cpp): it shows on an online, paired Ready
   // screen once `clock_after_ms_` of rest has passed without anything on it.
-  bool clock_blocked() const;
+  bool clock_blocked(bool wrist = false) const;
+  void wrist_sample(int x, int y, int z);
   void clock_tick();
   json::Value status_value() const;
   // The diagnostics report: the console's `diag` prints it, and the hub's `diag` request gets it.
@@ -801,6 +803,10 @@ class App {
   int16_t motion_[3] = {0, 0, 0};
   uint32_t motion_at_ = 0, down_since_ = 0, up_since_ = 0;
   bool motion_seen_ = false, face_down_ = false;
+  bool wrist_enabled_ = false, wrist_showing_ = false;
+  uint8_t wrist_away_ = 0, wrist_up_ = 0;
+  uint32_t wrist_armed_at_ = 0, wrist_started_ = 0;
+  bool wrist_cooldown_ = false;
   bool face_down_sleep_ = false;      // the `face_down_sleep` setting
   bool touch_wake_ = true;            // the `touch_wake` setting
   bool double_home_ = true;           // the `double_home` setting

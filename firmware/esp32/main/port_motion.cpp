@@ -1,6 +1,6 @@
-// The motion task: reads the QMI8658 or BMI270 accelerometer at 10 Hz on its own device
+// The motion task: reads acceleration at 10 Hz (5 Hz on the watch) on its own device
 // handle on the shared I2C bus, maps the axes into the device frame and keeps
-// EMA-smoothed milli-g in atomics. It posts no events: a latest-value sensor at
+// milli-g in atomics. It posts no events: a latest-value sensor at
 // 10 Hz would only fill the event queue. The app task polls samples() and calls
 // App::on_motion only when the count moved, so a sensor that stops answering
 // goes stale in the core instead of repeating its last sample.
@@ -58,6 +58,20 @@ bool MotionInput::start_chip() {
   // The reset's boot time. pdMS_TO_TICKS rounds down (one tick at 100 Hz)
   // and the current tick is partly gone: two more ticks make the wait at least `ms`.
   const auto delay = [](uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms) + 2); };
+  if (cfg_.chip == ImuChip::Bma4) {
+    // Bosch BMA423/BMA456, low-power acceleration only. No feature engine.
+    if (!read(0x00, &bma_id_, 1) || (bma_id_ != 0x13 && bma_id_ != 0x16)) return false;
+    const auto write = [this, &delay](uint8_t reg, uint8_t value) {
+      const uint8_t buf[] = {reg, value};
+      if (i2c_master_transmit(dev_, buf, sizeof(buf), 50) != ESP_OK) return false;
+      delay(1);  // leave at least 450 us between writes in advanced power save
+      return true;
+    };
+    return write(0x7c, 0x03) &&  // advanced power save
+           write(0x41, 0x00) &&  // +/- 2 g
+           write(0x40, 0x15) &&  // low power, average two samples, 12.5 Hz
+           write(0x7d, 0x04);    // accelerometer only
+  }
   if (cfg_.chip == ImuChip::Bmi270) {
     bmi270_ = std::make_unique<hg::Bmi270>(
         read,
@@ -82,6 +96,16 @@ bool MotionInput::start_chip() {
 }
 
 bool MotionInput::read_chip(int16_t mg[3]) {
+  if (cfg_.chip == ImuChip::Bma4) {
+    uint8_t reg = 0x12, data[6];
+    if (i2c_master_transmit_receive(dev_, &reg, 1, data, sizeof(data), 50) != ESP_OK) return false;
+    // Both chips left-align the signed reading (12 or 16 bits) in a 16-bit word.
+    for (int i = 0; i < 3; ++i) {
+      const int16_t raw = static_cast<int16_t>(data[2 * i] | (data[2 * i + 1] << 8));
+      mg[i] = static_cast<int16_t>(raw * 1000 / 16384);
+    }
+    return true;
+  }
   return bmi270_ ? bmi270_->read(mg) : chip_->read(mg);
 }
 
@@ -94,6 +118,7 @@ void MotionInput::latest(int16_t& x, int16_t& y, int16_t& z) const {
 void MotionInput::task(void* arg) {
   auto* self = static_cast<MotionInput*>(arg);
   int32_t smooth[3] = {0, 0, 0};
+  const bool watch = self->cfg_.chip == ImuChip::Bma4;
   bool have = false;
   for (;;) {
     int16_t mg[3];
@@ -103,7 +128,8 @@ void MotionInput::task(void* arg) {
       const int8_t sign[3] = {self->cfg_.x_sign, self->cfg_.y_sign, self->cfg_.z_sign};
       for (int i = 0; i < 3; ++i) {
         const int32_t mapped = src[from[i]] * sign[i];
-        smooth[i] = have ? (smooth[i] + mapped) / 2 : mapped;  // EMA, alpha 0.5
+        // Wrist turns use consecutive raw samples. Other boards smooth with alpha 0.5.
+        smooth[i] = have && !watch ? (smooth[i] + mapped) / 2 : mapped;
       }
       self->x_.store(static_cast<int16_t>(smooth[0]), std::memory_order_relaxed);
       self->y_.store(static_cast<int16_t>(smooth[1]), std::memory_order_relaxed);
@@ -111,7 +137,7 @@ void MotionInput::task(void* arg) {
       self->samples_.fetch_add(1, std::memory_order_release);  // publishes the sample above
       have = true;
     }  // a failed read skips the sample
-    vTaskDelay(pdMS_TO_TICKS(kPeriodMs));
+    vTaskDelay(pdMS_TO_TICKS(watch ? 200 : kPeriodMs));
   }
 }
 
