@@ -1232,7 +1232,9 @@ BoardConfig make() {
   b.lcd.dc = 38;
   b.lcd.rst = -1;  // not connected
   b.lcd.backlight = 45;
-  b.mic = {true, 44, -1, 47, true, false, 1};
+  // SPM1423 PDM mic: at unity gain speech measures ~200-500 AC RMS on a ~-1590 DC offset with a
+  // ~-15k startup pop over the first 60 ms. Drop warmup, block DC/rumble, then apply 6x gain.
+  b.mic = {true, 44, -1, 47, true, false, 6, 80, 80};
   b.speaker = {true, 48, 15, 46, 1};  // PDM RX owns I2S0 on the ESP32-S3, so the amp uses I2S1
   b.touch.enabled = true;
   b.touch.controller = TouchController::Ft5x06;

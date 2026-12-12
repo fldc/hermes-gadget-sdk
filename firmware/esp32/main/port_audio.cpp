@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/task.h"
+#include "pdm_filter.hpp"
 #include "speaker_queue.hpp"
 
 namespace hgp {
@@ -61,6 +62,8 @@ bool I2sMic::begin(const I2sMicConfig& cfg) {
     };
     if (i2s_channel_init_pdm_rx_mode(rx_, &pdm_cfg) != ESP_OK) return false;
     pdm_gain_ = cfg.pdm_gain;
+    pdm_hpf_hz_ = cfg.pdm_hpf_hz;
+    pdm_warmup_ms_ = cfg.pdm_warmup_ms;
     pdm_ = true;
   } else {
     // 24-bit samples in a 32-bit slot. INMP441 uses the left slot.
@@ -87,35 +90,44 @@ bool I2sMic::start(uint32_t sample_rate) {
     rate_ = sample_rate;
   }
   if (i2s_channel_enable(rx_) != ESP_OK) return false;
-  capturing_ = true;
+  capture_gen_.fetch_add(1, std::memory_order_release);
+  capturing_.store(true, std::memory_order_release);
   return true;
 }
 
 void I2sMic::stop() {
-  if (!capturing_) return;
-  capturing_ = false;
+  if (!capturing_.load(std::memory_order_acquire)) return;
+  capturing_.store(false, std::memory_order_release);
   i2s_channel_disable(rx_);
 }
 
 void I2sMic::task(void* arg) {
   auto* self = static_cast<I2sMic*>(arg);
   int16_t pcm[kMicChunk];
+  hg::PdmFilter pdm_filter;
+  uint32_t seen_gen = 0;
   for (;;) {
-    if (!self->capturing_) {
+    if (!self->capturing_.load(std::memory_order_acquire)) {
       vTaskDelay(pdMS_TO_TICKS(10));
       continue;
+    }
+    const uint32_t gen = self->capture_gen_.load(std::memory_order_acquire);
+    if (gen != seen_gen) {
+      if (self->pdm_) {
+        pdm_filter.reset(self->rate_, self->pdm_gain_, self->pdm_hpf_hz_, self->pdm_warmup_ms_);
+      }
+      seen_gen = gen;
     }
     size_t got = 0;
     if (self->pdm_) {
       // PDM decimation yields 16-bit samples straight out of the driver.
-      // Quiet MEMS microphones use 4x digital gain. The watch uses unity gain.
+      // Boards without a hardware RX high-pass filter can strip DC/startup spikes before digital gain.
       i2s_channel_read(self->rx_, pcm, sizeof(pcm), &got, 100);
       if (got == 0) continue;
-      size_t n = got / sizeof(int16_t);
-      for (size_t i = 0; i < n; ++i) {
-        pcm[i] = static_cast<int16_t>(std::max<int32_t>(-32768, std::min<int32_t>(32767, pcm[i] * self->pdm_gain_)));
+      size_t n = pdm_filter.process(pcm, got / sizeof(int16_t));
+      if (n > 0 && self->capturing_.load(std::memory_order_acquire)) {
+        events::post(EventType::Mic, pcm, n * sizeof(int16_t));
       }
-      if (self->capturing_) events::post(EventType::Mic, pcm, n * sizeof(int16_t));
       continue;
     }
     int32_t raw[kMicChunk];

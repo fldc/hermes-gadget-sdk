@@ -315,7 +315,10 @@ class I2sMic final : public hg::AudioIn {
   i2s_chan_handle_t rx_ = nullptr;
   uint32_t rate_ = 16000;
   int pdm_gain_ = 4;
+  int pdm_hpf_hz_ = 0;
+  int pdm_warmup_ms_ = 0;
   bool pdm_ = false;  // PDM capture yields 16-bit samples; I2S yields 32-bit
+  std::atomic<uint32_t> capture_gen_{0};
   std::atomic<bool> capturing_{false};
 };
 

@@ -456,6 +456,15 @@ showed the display returning to sleep while the watch stayed online. The port
 reads acceleration five times a second. False wakes during everyday wear,
 battery cost and the BMA456 variant still need physical testing.
 
+On 2026-12-12, cached 16 kHz recordings from the watch's SPM1423 PDM microphone
+at unity gain measured a steady −1 500 to −1 600 DC offset, a −15 000 startup
+spike in the first 60 ms, and quiet speech around 200–526 AC RMS, causing local
+Silero VAD / Whisper to drop 3 of 8 clips. The T-Watch-S3 profile now discards
+80 ms of PDM warmup, applies an 80 Hz first-order high-pass filter to strip DC
+and bias settling, and applies 6× digital gain; offline replay on the same 8
+clips transcribed all 8. After flashing, three live recordings measured mean
+−3.8 to −5.6 and the owner reported much better pickup.
+
 Crown recording, battery operation, charging measurements, shutdown, OTA rollback and the
 two-hour session have not been verified. No complete physical report is recorded.
 

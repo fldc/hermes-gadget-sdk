@@ -128,7 +128,9 @@ struct I2sMicConfig {
   // MEMS mics (INMP441, MSM261) put a 24-bit sample in one 32-bit slot.
   // L/R tied high selects the right slot. Left stays the default.
   bool right = false;
-  int pdm_gain = 4;  // Digital gain for quiet PDM microphones. Use 1 for unity.
+  int pdm_gain = 4;        // Digital gain for quiet PDM microphones. Use 1 for unity.
+  int pdm_hpf_hz = 0;      // First-order DC-blocking high-pass cutoff in Hz (0 = off).
+  int pdm_warmup_ms = 0;   // Startup audio dropped after PDM clock enable (0 = off).
 };
 
 struct I2sSpeakerConfig {
